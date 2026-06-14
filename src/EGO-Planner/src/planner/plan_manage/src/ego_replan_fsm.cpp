@@ -4,9 +4,9 @@
 namespace ego_planner
 {
 
-  Eigen::Vector3d transformWaypointToA(const Eigen::Vector3d& waypoint_B,
-                                     const nav_msgs::Odometry& odom_A,
-                                     const geometry_msgs::PoseStamped& pose_B)
+  Eigen::Vector3d transformWaypointToA(const Eigen::Vector3d &waypoint_B,
+                                       const nav_msgs::Odometry &odom_A,
+                                       const geometry_msgs::PoseStamped &pose_B)
   {
     Eigen::Vector3d p_A_base(odom_A.pose.pose.position.x,
                              odom_A.pose.pose.position.y,
@@ -27,14 +27,14 @@ namespace ego_planner
     Eigen::Matrix3d R = q_A_br * q_B_br.inverse();
 
     // Eigen::Quaterniond q_A_B = q_A_base * q_B_base.inverse(); // 旋转变换
-    Eigen::Vector3d p_A_B =  R*(waypoint_B-p_B_base);      // 平移变换
+    Eigen::Vector3d p_A_B = R * (waypoint_B - p_B_base); // 平移变换
 
     // Eigen::Vector3d waypoint_A = q_A_B * waypoint_B + p_A_B;
-    
+
     Eigen::Vector3d diff = Eigen::Vector3d(pose_B.pose.position.x - odom_A.pose.pose.position.x,
                                            pose_B.pose.position.y - odom_A.pose.pose.position.y,
                                            pose_B.pose.position.z - odom_A.pose.pose.position.z);
-    Eigen::Vector3d waypoint_A = p_A_B+ p_B_base- diff;
+    Eigen::Vector3d waypoint_A = p_A_B + p_B_base - diff;
 
     return waypoint_A;
   }
@@ -67,7 +67,6 @@ namespace ego_planner
       nh.param("fsm/waypoint" + to_string(i) + "_y", waypoints_[i][1], -1.0);
       nh.param("fsm/waypoint" + to_string(i) + "_z", waypoints_[i][2], -1.0);
     }
-
 
     /* initialize main modules */
     visualization_.reset(new PlanningVisualization(nh));
@@ -213,18 +212,19 @@ namespace ego_planner
       {
         changeFSMExecState(EXEC_TRAJ, "FSM");
       }
-      else if((final_goal_ - odom_pos_).norm() < 20.0 &&
-              (target_type_ == TARGET_TYPE::PRESET_TARGET || target_type_ == TARGET_TYPE::SUBED_POINTS) &&
-              (wpt_id_ < waypoint_num_ - 1))
+      else if ((final_goal_ - odom_pos_).norm() < 20.0 &&
+               (target_type_ == TARGET_TYPE::PRESET_TARGET || target_type_ == TARGET_TYPE::SUBED_POINTS) &&
+               (wpt_id_ < waypoint_num_ - 1))
       {
-        std::cout << "++++++++++++++++++++++++++++++n\n\n\n\n\n\n\n\n\n\n++++++++++++++++++++++++++++++\n";
-        
+        std::cout << "++++++++++++++++++++++++++++++\n" << "已完成航点 " << wpt_id_  << " [" << wps_[wpt_id_].x() << " ," << wps_[wpt_id_].y() << " ," << wps_[wpt_id_].z() << "]\n\n\n\n\n\nREPLAN_TRAJ\n------------------------------\n";
+        std::cout << "当前航点 " << wpt_id_ + 1  << " [" << wps_[wpt_id_ + 1].x() << " ," << wps_[wpt_id_ + 1].y() << " ," << wps_[wpt_id_ + 1].z() << "]" << endl;
+
         Eigen::Vector3d wp;
         do
         {
           wpt_id_++;
           wp = waypointInOdomFrame(wps_[wpt_id_]);
-        } while((odom_pos_ - wp).norm() < 8.0 && wpt_id_ < waypoint_num_ - 1);
+        } while ((odom_pos_ - wp).norm() < 8.0 && wpt_id_ < waypoint_num_ - 1);
 
         planNextWaypoint(wp);
       }
@@ -246,7 +246,7 @@ namespace ego_planner
       Eigen::Vector3d pos = info->traj.getPos(t_cur);
       bool touch_the_goal = ((local_target_pt_ - final_goal_).norm() < 1.0);
 
-      const PtsChk_t* chk_ptr = &planner_manager_->traj_.local_traj.pts_chk;
+      const PtsChk_t *chk_ptr = &planner_manager_->traj_.local_traj.pts_chk;
       bool close_to_current_traj_end = (chk_ptr->size() >= 1 && chk_ptr->back().size() >= 1) ? chk_ptr->back().back().first - t_cur < emergency_time_ : 0; // In case of empty vector
 
       if (planner_manager_->grid_map_->getInflateOccupancy(final_goal_)) // case 1: find that current goal is in obstacles
@@ -254,14 +254,14 @@ namespace ego_planner
         if ((target_type_ == TARGET_TYPE::PRESET_TARGET || target_type_ == TARGET_TYPE::SUBED_POINTS) &&
             (wpt_id_ < waypoint_num_ - 1))
         {
-          std::cout << "++++++++++++++++++++++++++++++n\n\n\n\n\n\n\n\n\n\n++++++++++++++++++++++++++++++\n";
-        
+        std::cout << "++++++++++++++++++++++++++++++\n" << "已完成航点 " << wpt_id_ << " [" << wps_[wpt_id_].x() << " ," << wps_[wpt_id_].y() << " ," << wps_[wpt_id_].z() << "]\n\n\n\n\n\nEXEC_TRAJ 目标在障碍物中 切换下一航点\n------------------------------\n";
+
           Eigen::Vector3d wp;
           do
           {
             wpt_id_++;
             wp = waypointInOdomFrame(wps_[wpt_id_]);
-          } while((odom_pos_ - wp).norm() < 8.0 && wpt_id_ < waypoint_num_ - 1);
+          } while ((odom_pos_ - wp).norm() < 8.0 && wpt_id_ < waypoint_num_ - 1);
 
           planNextWaypoint(wp);
         }
@@ -274,14 +274,15 @@ namespace ego_planner
                (wpt_id_ < waypoint_num_ - 1) &&
                (final_goal_ - pos).norm() < 8.0) // case 2: assign the next waypoint
       {
-        std::cout << "++++++++++++++++++++++++++++++n\n\n\n\n\n\n\n\n\n\n++++++++++++++++++++++++++++++\n";
-        
+        std::cout << "++++++++++++++++++++++++++++++\n" << "已完成航点 " << wpt_id_ << " [" << wps_[wpt_id_].x() << " ," << wps_[wpt_id_].y() << " ," << wps_[wpt_id_].z() << "]\n\n\n\n\n\nEXEC_TRAJ 正常切换至下一航点\n------------------------------\n";
+        std::cout << "当前航点 " << wpt_id_ + 1  << " [" << wps_[wpt_id_ + 1].x() << " ," << wps_[wpt_id_ + 1].y() << " ," << wps_[wpt_id_ + 1].z() << "]" << endl;
+
         Eigen::Vector3d wp;
         do
         {
           wpt_id_++;
           wp = waypointInOdomFrame(wps_[wpt_id_]);
-        } while((odom_pos_ - wp).norm() < 8.0 && wpt_id_ < waypoint_num_ - 1);
+        } while ((odom_pos_ - wp).norm() < 8.0 && wpt_id_ < waypoint_num_ - 1);
 
         planNextWaypoint(wp);
       }
@@ -352,7 +353,7 @@ namespace ego_planner
   {
     static string state_str[8] = {"INIT", "WAIT_TARGET", "GEN_NEW_TRAJ", "REPLAN_TRAJ", "EXEC_TRAJ", "EMERGENCY_STOP", "SEQUENTIAL_START"};
 
-    //cout << "\r[FSM]: state: " + state_str[int(exec_state_)] << ", Drone:" << planner_manager_->pp_.drone_id;
+    // cout << "\r[FSM]: state: " + state_str[int(exec_state_)] << ", Drone:" << planner_manager_->pp_.drone_id;
 
     // some warnings
     if (!have_odom_ || !have_target_ || !have_trigger_ || (planner_manager_->pp_.drone_id >= 1 && !have_recv_pre_agent_))
@@ -384,7 +385,7 @@ namespace ego_planner
     return std::pair<int, FSM_EXEC_STATE>(continously_called_times_, exec_state_);
   }
 
-  void EGOReplanFSM::gpsPoseCallback(const geometry_msgs::PoseStamped::ConstPtr& msg)
+  void EGOReplanFSM::gpsPoseCallback(const geometry_msgs::PoseStamped::ConstPtr &msg)
   {
     if (!have_odom_)
     {
@@ -402,6 +403,8 @@ namespace ego_planner
     flag_gps_init_ = true;
 
     if (first_gps_reference && pending_waypoint_plan_ && !have_target_ && waypoint_num_ > 0)
+      readGivenWpsAndPlan();
+    if (pending_waypoint_plan_ && have_odom_ && flag_gps_init_ && !have_target_ && waypoint_num_ > 0)
       readGivenWpsAndPlan();
   }
 
@@ -562,7 +565,7 @@ namespace ego_planner
     return plan_success;
   }
 
-  bool EGOReplanFSM::planFromGlobalTraj(const int trial_times /*=1*/) //zx-todo
+  bool EGOReplanFSM::planFromGlobalTraj(const int trial_times /*=1*/) // zx-todo
   {
 
     start_pt_ = odom_pos_;
@@ -631,21 +634,21 @@ namespace ego_planner
   {
     bool success = false;
     std::vector<Eigen::Vector3d> one_pt_wps;
-    //Eigen::Vector3d end_vel=((next_wp-last_wp)/(next_wp-last_wp).norm())*(odom_vel_.norm()+((20-odom_vel_.norm())/2.0));
-    Eigen::Vector3d end_vel=((next_wp-last_wp)/(next_wp-last_wp).norm())*(odom_vel_.norm()+(8-odom_vel_.norm())/4) ;
-    if(end_vel.norm()>8)
+    // Eigen::Vector3d end_vel=((next_wp-last_wp)/(next_wp-last_wp).norm())*(odom_vel_.norm()+((20-odom_vel_.norm())/2.0));
+    Eigen::Vector3d end_vel = ((next_wp - last_wp) / (next_wp - last_wp).norm()) * (odom_vel_.norm() + (8 - odom_vel_.norm()) / 4);
+    if (end_vel.norm() > 8)
     {
-      end_vel=(end_vel/end_vel.norm())*8;
+      end_vel = (end_vel / end_vel.norm()) * 8;
     }
-    std::cout<<"odom_vel_: "<<odom_vel_.norm()<<std::endl;
-    std::cout<<"end_vel: "<<end_vel.norm()<<std::endl;
+    std::cout << "odom_vel_: " << odom_vel_.norm() << std::endl;
+    std::cout << "end_vel: " << end_vel.norm() << std::endl;
 
-    last_wp=next_wp;
-    
+    last_wp = next_wp;
+
     one_pt_wps.push_back(next_wp);
     success = planner_manager_->planGlobalTrajWaypoints(
         odom_pos_, odom_vel_, Eigen::Vector3d::Zero(),
-        one_pt_wps,end_vel, 
+        one_pt_wps, end_vel,
         Eigen::Vector3d::Zero());
 
     visualization_->displayGoalPoint(next_wp, Eigen::Vector4d(0, 0.5, 0.5, 1), 0.3, 0);
@@ -788,6 +791,9 @@ namespace ego_planner
     odom_ = *msg;
 
     have_odom_ = true;
+
+    if (pending_waypoint_plan_ && flag_gps_init_ && !have_target_ && waypoint_num_ > 0)
+      readGivenWpsAndPlan();
   }
 
   void EGOReplanFSM::triggerCallback(const geometry_msgs::PoseStampedPtr &msg)
@@ -854,7 +860,7 @@ namespace ego_planner
       }
     }
 
-    if ( msg->start_time.toSec() <= planner_manager_->traj_.swarm_traj[recv_id].start_time ) // This must be called after buffer fill-up
+    if (msg->start_time.toSec() <= planner_manager_->traj_.swarm_traj[recv_id].start_time) // This must be called after buffer fill-up
     {
       ROS_WARN("Old traj received, ignored.");
       return;
@@ -1001,6 +1007,12 @@ namespace ego_planner
       return;
     }
 
+    if (msg.points.size() > MAX_WAYPOINTS)
+    {
+      ROS_ERROR("[WAYPOINT_CB] Received %zu waypoints, exceeds max %d, ignore.", msg.points.size(), MAX_WAYPOINTS);
+      return;
+    }
+
     bool first_msg = !flag_points_subd_;
     bool changed = first_msg || waypoint_num_ != (int)msg.points.size();
 
@@ -1020,11 +1032,11 @@ namespace ego_planner
 
     if (!changed)
     {
-      ROS_INFO("[WAYPOINT_CB] Waypoints unchanged, ignore.");
+      // ROS_INFO("[WAYPOINT_CB] Waypoints unchanged, ignore.");
       return;
     }
 
-    waypoint_num_ = msg.points.size();
+    waypoint_num_ = (int)msg.points.size();
     for (int i = 0; i < waypoint_num_; i++)
     {
       waypoints_[i][0] = msg.points[i].x;
@@ -1058,7 +1070,7 @@ namespace ego_planner
     auto map = planner_manager_->grid_map_;
     ros::Time t_now = ros::Time::now();
 
-    double forward_t = 2.0 / planner_manager_->pp_.max_vel_; //2.0m
+    double forward_t = 2.0 / planner_manager_->pp_.max_vel_; // 2.0m
     double traj_t = (t_now.toSec() - traj->start_time) + forward_t;
     if (traj_t <= traj->duration)
     {

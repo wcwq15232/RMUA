@@ -54,6 +54,12 @@ public:
 	double vz_error_max;
 	double yaw_error_max;
 
+	double max_velocity;
+	double max_acceleration;
+	double max_angle_rad;
+	double tilt_compensation_min_cos;
+	double min_active_pwm;
+
 	double Kp_gain;
 	double thresh;
 	double Kdrp;

@@ -30,6 +30,9 @@
 class PathSender
 {
 private:
+    std::vector<geometry_msgs::Point> debug_path;
+
+
     cv::Point3f station_[13] = {
         {0.0, 0.0, 0.0},
         {0, 0, 0},

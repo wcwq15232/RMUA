@@ -202,10 +202,15 @@ void Controller::update(
   Eigen::Vector3d N0(0, 0, 1);
   Eigen::Vector3d N = odom.q * N0;
   double water_angle = std::atan2(std::sqrt(N.x() * N.x() + N.y() * N.y()), N.z());
-	u_p(2) /= std::cos(water_angle);
+	double cos_water = std::cos(water_angle);
+	cos_water = std::max(cos_water, param.tilt_compensation_min_cos);
+	u_p(2) /= cos_water;
 
-	u.des_v_real = des.v + u_p; // For estimating hover percent
-	e_v = des.v + u_p - odom.v;
+	Eigen::Vector3d vel_cmd = des.v + u_p;
+	vel_cmd(0) = std::max(-param.max_velocity, std::min(vel_cmd(0), param.max_velocity));
+	vel_cmd(1) = std::max(-param.max_velocity, std::min(vel_cmd(1), param.max_velocity));
+	u.des_v_real = vel_cmd;
+	e_v = vel_cmd - odom.v;
 
 	const std::vector<double> integration_enable_limits = {0.1, 0.1, 0.1};
 	for (size_t k = 0; k < 3; ++k) {
@@ -235,6 +240,8 @@ void Controller::update(
 	}
 	// std::cout << "u_v_d: " << u_v_d.transpose() << std::endl;
 	Eigen::Vector3d u_v = u_v_p + u_v_i + u_v_d;
+	u_v(0) = std::max(-param.max_acceleration, std::min(u_v(0), param.max_acceleration));
+	u_v(1) = std::max(-param.max_acceleration, std::min(u_v(1), param.max_acceleration));
 	// std::cout << "u_v: " << u_v.transpose() << std::endl;
 	e_yaw = yaw_des - yaw_curr;
 	while(e_yaw > M_PI) e_yaw -= (2 * M_PI);
@@ -242,6 +249,18 @@ void Controller::update(
 	double u_yaw = Kyaw * e_yaw;
 	F_des = u_v * param.mass + 
 		Vector3d(0, 0, param.mass * param.gra) + Ka * param.mass * des.a;
+
+	if (F_des(2) > 0.0)
+	{
+		double f_h = std::sqrt(F_des(0) * F_des(0) + F_des(1) * F_des(1));
+		double max_f_h = F_des(2) * std::tan(param.max_angle_rad);
+		if (f_h > max_f_h && f_h > 1e-6)
+		{
+			double scale = max_f_h / f_h;
+			F_des(0) *= scale;
+			F_des(1) *= scale;
+		}
+	}
 	// std::cout << "des.a: " << (Vector3d(0, 0, param.mass * param.gra)).transpose() << std::endl;
 	// std::cout << "des.a: " << (Ka * param.mass * des.a).transpose() << std::endl;
 	
@@ -252,6 +271,7 @@ void Controller::update(
 	// std::cout << "roll pitch yaw: " << odom.q.toRotationMatrix().eulerAngles(0, 1, 2).transpose() << std::endl;
 	// std::cout << "z_b_curr: " << z_b_curr.transpose() << std::endl;
 	u.thrust = F_des.dot(z_b_curr);
+	u.thrust = std::max(0.0, std::min(u.thrust, param.full_thrust));
 
 	const Eigen::Quaterniond desired_attitude = computeDesiredAttitude(F_des/param.mass, des.yaw, odom.q);
 	const Eigen::Vector3d rpy = desired_attitude.toRotationMatrix().eulerAngles(0, 1, 2);
@@ -309,6 +329,16 @@ airsim_ros::RotorPWM Controller::computePWM(
 	double sqartpwm2rps = param.sqrtpwm2rads / (2 * M_PI);
 	Eigen::Vector4d pwm_cal = rps_pow2_temp / (sqartpwm2rps * sqartpwm2rps);
 
+	for (int i = 0; i < 4; ++i)
+		pwm_cal(i) = std::max(0.0, pwm_cal(i));
+
+	double max_pwm = pwm_cal.maxCoeff();
+	if (max_pwm > 1.0)
+		pwm_cal /= max_pwm;
+
+	for (int i = 0; i < 4; ++i)
+		pwm_cal(i) = std::max(param.min_active_pwm, std::min(pwm_cal(i), 1.0));
+
 	airsim_ros::RotorPWM pwm;
 	pwm.header.stamp = ros::Time::now();
 	pwm.rotorPWM0 = pwm_cal(0);
@@ -337,7 +367,12 @@ void Controller::publish_ctrl(const Controller_Output_t& u, const ros::Time& sta
     Eigen::Vector3d rotatedPoint = rotationMatrix.inverse() * originalPoint;
 if (cnt < 100)
 	{
-		std::cout << "here" << std::endl;
+		std::cout << "|";
+
+		if (cnt == 99) {
+			std::cout << endl;
+		}
+
 		airsim_ros::RotorPWM pwm;
 		pwm.rotorPWM0 = 0.178087130188 + 0.03;
 		pwm.rotorPWM1 = 0.178087130188 + 0.03;
@@ -349,7 +384,11 @@ if (cnt < 100)
 	}
 	else if (cnt >= 100&& cnt < 180)
 	{
-		std::cout << "here" << std::endl;
+		if (cnt == 179) {
+			std::cout << endl;
+		}
+
+		std::cout << "|";
 		airsim_ros::RotorPWM pwm;
 		pwm.rotorPWM0 = 0.178087130188 - 0.03;
 		pwm.rotorPWM1 = 0.178087130188 - 0.03;
@@ -452,7 +491,7 @@ Eigen::Vector3d Controller::computeRobustBodyXAxis(
   Eigen::Vector3d x_B = x_B_prototype;
 
   if (almostZero(x_B.norm())) {
-		std::cout << "here" << std::endl;
+		// std::cout << "here" << std::endl;
     // if cross(y_C, z_B) == 0, they are collinear =>
     // every x_B lies automatically in the x_C - z_C plane
 

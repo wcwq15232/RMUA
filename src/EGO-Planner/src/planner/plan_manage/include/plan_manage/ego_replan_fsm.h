@@ -66,15 +66,16 @@ namespace ego_planner
     /* parameters */
     int target_type_; // 1 mannual select, 2 hard code
     double no_replan_thresh_, replan_thresh_;
-    double waypoints_[100][3];
-    int waypoint_num_, wpt_id_;
+    static constexpr int MAX_WAYPOINTS = 200;
+    double waypoints_[MAX_WAYPOINTS][3];
+    int waypoint_num_{0}, wpt_id_{0};
     double planning_horizen_;
     double emergency_time_;
     bool flag_realworld_experiment_;
     bool enable_fail_safe_;
     bool enable_ground_height_measurement_;
     bool flag_escape_emergency_;
-    bool flag_points_subd_;
+    bool flag_points_subd_{false};
     bool flag_gps_init_;
     bool pending_waypoint_plan_;
     nav_msgs::Odometry odom_;
@@ -89,7 +90,7 @@ namespace ego_planner
     Eigen::Vector3d local_target_pt_, local_target_vel_; // local target state
     Eigen::Vector3d odom_pos_, odom_vel_, odom_acc_;     // odometry state
     std::vector<Eigen::Vector3d> wps_;
-    Eigen::Vector3d last_wp;
+    Eigen::Vector3d last_wp{Eigen::Vector3d::Zero()};
     Eigen::Vector3d last_end_vel;
     double max_acc_;
     /* ROS utils */

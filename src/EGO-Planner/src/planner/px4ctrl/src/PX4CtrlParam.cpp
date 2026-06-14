@@ -83,6 +83,12 @@ void Parameter_t::config_from_ros_handle(const ros::NodeHandle& nh)
 	read_essential_param(nh,"vz_error_max",vz_error_max);
 	read_essential_param(nh,"yaw_error_max",yaw_error_max);
 
+	read_essential_param(nh,"max_velocity",max_velocity);
+	read_essential_param(nh,"max_acceleration",max_acceleration);
+	read_essential_param(nh,"max_angle_rad",max_angle_rad);
+	read_essential_param(nh,"tilt_compensation_min_cos",tilt_compensation_min_cos);
+	read_essential_param(nh,"min_active_pwm",min_active_pwm);
+
 	read_essential_param(nh, "pwm_param/C_t", C_t);
 	read_essential_param(nh, "pwm_param/C_M", C_M);
 	read_essential_param(nh, "pwm_param/arm_length", arm_length);
